@@ -1456,7 +1456,7 @@ flipMorphClose() 那組膠囊變形動畫是綁在這個 .sheet 元素本身量�
     <div class="tab-panel" id="tab-orders" style="display:none;">
       <label style="display:flex; align-items:center; gap:8px; font-weight:400; margin-bottom:12px; cursor:pointer;">
         <input type="checkbox" id="showCompletedOrdersToggle" style="width:auto;">
-        顯示已出貨(完成)的訂單
+        顯示已完成的訂單
       </label>
       <div class="cart-item-sub" id="ordersDeviceSummary" style="margin-bottom:10px;"></div>
       <div id="ordersList"></div>
@@ -4531,6 +4531,7 @@ document.getElementById('lookupSubmitBtn').onclick = async () => {
     ['確認訂金', ts['已收訂金']],
     ['採購中', ts['採購中']],
     ['已出貨', ts['已出貨']],
+    ['訂單完成', ts['已完成']],
   ].filter(([, t]) => t);
   resultBox.innerHTML = `
     <div class="order-card">
@@ -4540,7 +4541,7 @@ document.getElementById('lookupSubmitBtn').onclick = async () => {
       </div>
       <div class="order-items">${(found.items || []).map(i => {
         // 訂金都還沒確認的話,先不用顯示「採購中」,避免客人誤會已經開始採購
-        const showStatus = i.purchased || found.status !== '待確認訂金';
+        const showStatus = i.purchased || (found.status !== '待確認訂金' && found.status !== '已完成');
         const statusLabel = i.purchased ? '✓ 已購入' : '採購中';
         return `
         <div style="padding:2px 0;">
@@ -5165,18 +5166,18 @@ function renderOrdersAdminList(){
   document.getElementById('ordersDeviceSummary').textContent = withDevice.length
     ? `下單裝置:手機 ${mobileCount} 筆・電腦 ${desktopCount} 筆(${orders.length - withDevice.length} 筆較舊的訂單沒有記錄)`
     : '';
-  // 已出貨代表這筆訂單流程走完了,預設先隱藏讓清單只顯示還需要處理的訂單,
+  // 已完成代表這筆訂單流程走完了,預設先隱藏讓清單只顯示還需要處理的訂單,
   // 勾選上面的顯示選項才會列出來(不會刪除資料,只是畫面上先濾掉)。
   const showCompleted = document.getElementById('showCompletedOrdersToggle').checked;
-  const visibleOrders = showCompleted ? orders : orders.filter(o => o.status !== '已出貨');
+  const visibleOrders = showCompleted ? orders : orders.filter(o => o.status !== '已完成');
   if(visibleOrders.length === 0){
     box.innerHTML = '';
     empty.style.display = 'block';
-    empty.textContent = orders.length === 0 ? '目前還沒有訂單。' : '沒有需要處理的訂單(已出貨的訂單被隱藏了,上面可以勾選顯示)。';
+    empty.textContent = orders.length === 0 ? '目前還沒有訂單。' : '沒有需要處理的訂單(已完成的訂單被隱藏了,上面可以勾選顯示)。';
     return;
   }
   empty.style.display = 'none';
-  const statuses = ['待確認訂金', '已收訂金', '採購中', '已出貨', '無法完成'];
+  const statuses = ['待確認訂金', '已收訂金', '採購中', '已出貨', '已完成', '無法完成'];
   box.innerHTML = visibleOrders.map(o => {
     const ts = o.statusTimestamps || {};
     const timeline = statuses
@@ -5211,7 +5212,7 @@ function renderOrdersAdminList(){
   `;
   }).join('');
   // 訂單狀態的正常流程順序,「無法完成」不算在裡面,可以從任何狀態轉過去
-  const STATUS_SEQUENCE = ['待確認訂金', '已收訂金', '採購中', '已出貨'];
+  const STATUS_SEQUENCE = ['待確認訂金', '已收訂金', '採購中', '已出貨', '已完成'];
 
   window.setOrderStatus = async function(id, newStatus){
     const o = orders.find(x => x.id === id);
@@ -5232,7 +5233,8 @@ function renderOrdersAdminList(){
     const newIndex = STATUS_SEQUENCE.indexOf(newStatus);
     // 如果目前是「無法完成」(不在順序表裡),indexOf 會是 -1,視為可以自由選,方便把訂單復原成正常流程
     const currentIndex = STATUS_SEQUENCE.indexOf(o.status);
-    if(currentIndex !== -1 && newIndex > currentIndex + 1){
+    // 「已完成」可以從任何狀態直接選(例如面交當場結清),其他狀態仍要依序前進
+    if(newStatus !== '已完成' && currentIndex !== -1 && newIndex > currentIndex + 1){
       toast(`請依序前進,不能跳過「${STATUS_SEQUENCE[currentIndex + 1]}」`);
       renderOrdersAdminList();
       return;
