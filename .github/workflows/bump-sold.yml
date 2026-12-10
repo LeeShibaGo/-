@@ -1,0 +1,44 @@
+name: "Manual: bump sold count"
+
+on:
+  workflow_dispatch:
+    inputs:
+      product_id:
+        description: "商品 id"
+        required: true
+      expect:
+        description: "目前的已售加成數字"
+        required: true
+      delta:
+        description: "增加幾件"
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Write Firebase service account key
+        run: |
+          cat > "$RUNNER_TEMP/firebase-service-account.json" <<'EOF'
+          ${{ secrets.FIREBASE_SERVICE_ACCOUNT_KEY }}
+          EOF
+          echo "GOOGLE_APPLICATION_CREDENTIALS=$RUNNER_TEMP/firebase-service-account.json" >> "$GITHUB_ENV"
+
+      - name: Bump sold count
+        env:
+          PRODUCT_ID: ${{ inputs.product_id }}
+          EXPECT: ${{ inputs.expect }}
+          DELTA: ${{ inputs.delta }}
+        run: python bump_sold.py "$PRODUCT_ID" "$EXPECT" "$DELTA"
