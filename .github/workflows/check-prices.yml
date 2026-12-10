@@ -41,7 +41,7 @@ jobs:
           - uha
           - dhc
           - onitsuka
-          - honma
+          # 2026-12-10 拿掉 honma:官方網路商店關閉中(預計 2 月上旬重開),商品已用 hide_honma.py 隱藏。
           - bape
           - stussy
           - aape

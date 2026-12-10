@@ -267,7 +267,13 @@ def main():
 
     generated = []
     for brand, slug in BRAND_SLUGS.items():
-        items = by_brand.get(brand, [])
+        all_items = by_brand.get(brand, [])
+        items = [p for p in all_items if not p.get("hidden")]
+        # 整個品牌都隱藏時,舊的靜態頁面要一起拿掉,不然還查得到
+        if all_items and not items:
+            stale = os.path.join(OUTPUT_DIR, slug, "index.html")
+            if os.path.exists(stale):
+                os.remove(stale)
         if not items:
             print(f"  跳過 {brand}:目前沒有上架商品")
             continue

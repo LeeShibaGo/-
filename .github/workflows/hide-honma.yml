@@ -1,0 +1,36 @@
+name: "One-off: hide HONMA (official shop closed)"
+
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: "hide 或 unhide"
+        type: choice
+        options: [hide, unhide]
+        default: hide
+
+permissions:
+  contents: read
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Write Firebase service account key
+        run: |
+          cat > "$RUNNER_TEMP/firebase-service-account.json" <<'EOF'
+          ${{ secrets.FIREBASE_SERVICE_ACCOUNT_KEY }}
+          EOF
+          echo "GOOGLE_APPLICATION_CREDENTIALS=$RUNNER_TEMP/firebase-service-account.json" >> "$GITHUB_ENV"
+
+      - name: Hide or unhide HONMA products
+        run: python hide_honma.py ${{ inputs.action }}
