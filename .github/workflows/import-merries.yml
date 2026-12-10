@@ -8,7 +8,8 @@ permissions:
 
 jobs:
   import:
-    runs-on: ubuntu-latest
+    # 2026-12-10:ubuntu-latest 換成 26.04 後,部分映像檔裝不了 Playwright 需要的系統套件
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
 
