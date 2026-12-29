@@ -223,6 +223,7 @@ ONLY_ARG_TO_BRAND = {
     "descente": "DESCENTE",
     "merries": "Merries",
     "9090": ["9090", "9090 girl"],
+    "carhartt": "Carhartt WIP",
 }
 
 
@@ -2002,6 +2003,61 @@ def sync_3coins(items):
     merge_and_save(cards)
 
 
+# ---------- Carhartt WIP(2026-12-29 加入同步:上架後從沒更新過,官網已下架的
+# 一千多件在站上還能下單。carhartt-wip.jp 是 Shopify,一個網址一個顏色,option1 是尺寸)----------
+
+def sync_carhartt(items):
+    print("=== Carhartt WIP 同步開始 ===")
+    shop_products = []
+    page = 1
+    while page <= 40:
+        ps = fetch(f"https://carhartt-wip.jp/products.json?limit=250&page={page}").json().get("products", [])
+        shop_products.extend(ps)
+        if len(ps) < 250:
+            break
+        page += 1
+        time.sleep(1.0)
+    print(f"官網商品共 {len(shop_products)} 件")
+    # 官網清單抓得不完整時不能寫入,否則會把正常商品整批標成缺貨
+    if len(shop_products) < 800:
+        raise RuntimeError(f"Carhartt 官網清單只有 {len(shop_products)} 件,疑似抓取不完整,不寫入")
+    by_handle = {p["handle"]: p for p in shop_products}
+
+    cards = [p for p in items if p.get("brand") == "Carhartt WIP"]
+    stock_changed = price_changed = delisted = 0
+    for card in cards:
+        sp = by_handle.get(stussy_handle_from_link(card.get("link")))
+        colors = card.get("colors") or []
+        if not sp or not sp.get("variants"):
+            if any(v > 0 for c in colors for v in _stock_values(c.get("stock"))):
+                mark_all_sold_out(card)
+                delisted += 1
+            continue
+        sizes, stock = [], {}
+        for v in sp["variants"]:
+            s = fix_size_key((v.get("option1") or "F").strip())
+            if not s or s in stock:
+                continue
+            sizes.append(s)
+            stock[s] = 5 if v.get("available") else 0
+        if colors:
+            if stock != (colors[0].get("stock") or {}):
+                stock_changed += 1
+            colors[0]["sizes"], colors[0]["stock"] = sizes, stock
+        # 不同尺寸價格不同時取最高價,避免少收
+        new_jpy = max(int(float(v["price"])) for v in sp["variants"])
+        if new_jpy and new_jpy != card.get("jpy"):
+            print(f"  價格變動:{card.get('name')} ¥{card.get('jpy')} → ¥{new_jpy}")
+            price_change_lines.append(f"[Carhartt WIP] {card.get('name')}:¥{card.get('jpy'):,} → ¥{new_jpy:,}")
+            card["jpy"] = new_jpy
+            price_changed += 1
+    if delisted:
+        delisted_lines.append(f"[Carhartt WIP] 官網已下架 {delisted} 件,已標記缺貨")
+    print(f"Carhartt WIP 完成:{len(cards)} 張卡,庫存有變 {stock_changed} 件,"
+          f"價格變動 {price_changed} 件,下架標缺貨 {delisted} 件")
+    merge_and_save(cards)
+
+
 def main():
     only = sys.argv[1].lower() if len(sys.argv) > 1 else None
     # 只跑單一品牌(GitHub Actions 現在每個品牌各自一個 job,實際上永遠是
@@ -2035,6 +2091,8 @@ def main():
         sync_3coins(items)
     if only in (None, "polene"):
         sync_polene(items)
+    if only in (None, "carhartt"):
+        sync_carhartt(items)
     if only in (None, "uha"):
         sync_uha(items)
     if only in (None, "dhc"):

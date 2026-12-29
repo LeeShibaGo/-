@@ -2355,8 +2355,15 @@ function capAtTwPrice(p, price){
   const cost = p.jpy * settings.rate + (p.weight || 0) * settings.shippingPerKg;
   return p.twRefPrice >= cost * 1.15 ? p.twRefPrice : price;
 }
+// 2026-12-29:公式算出來的價格不能低於成本 ×1.15(運費已含在賣價裡,便宜又重的
+// 商品單靠分級加價蓋不住運費,會賠錢)。手動定價(twdOverride)不受影響。
+function floorAtCost(p, price){
+  if(p.twdOverride != null && p.twdOverride !== '' && !isNaN(p.twdOverride)) return price;
+  if((p.country || 'JP') !== 'JP') return price;
+  return Math.max(price, (p.jpy * settings.rate + (p.weight || 0) * settings.shippingPerKg) * 1.15);
+}
 function sellPriceTwd(p){
-  const base = baseSellPriceTwd(p);
+  const base = floorAtCost(p, baseSellPriceTwd(p));
   return (p.brand === 'UNIQLO' || p.brand === 'GU') ? capAtTwPrice(p, base) : base;
 }
 function baseSellPriceTwd(p){
